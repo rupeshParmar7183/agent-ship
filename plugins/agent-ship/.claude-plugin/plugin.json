@@ -1,7 +1,7 @@
 {
   "name": "agent-ship",
   "description": "Tech lead, developer, senior dev and tester workflow with a /ship coordinator, guard hooks and a live status board.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": {
     "name": "agent-ship contributors"
   }

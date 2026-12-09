@@ -135,3 +135,16 @@ test('triage.notes and review.notes are rendered into the skill and the reviewer
   assert.doesNotMatch(read(root, '.claude/agents/ship-senior-dev.md'), /\{\{/);
   assert.match(runCli(['doctor'], root).stdout, /✓ managed files match this version/);
 });
+
+test('changelog guidance is consistent: the developer follows the plan, the planner knows when to list it', () => {
+  const root = monorepo();
+  runCli(['init'], root);
+  assert.doesNotMatch(read(root, '.claude/agents/ship-tech-lead.md'), /keeps a changelog/, 'nothing without a changelog');
+  const cfgPath = path.join(root, '.claude/ship.config.json');
+  writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(readFileSync(cfgPath, 'utf8')), changelog: 'docs/CHANGELOG.md' }));
+  runCli(['update'], root);
+  assert.match(read(root, '.claude/agents/ship-developer.md'), /If the plan's "Docs to update" lists the changelog/);
+  assert.match(read(root, '.claude/agents/ship-developer.md'), /Do not add a row the plan did not ask for/);
+  assert.match(read(root, '.claude/agents/ship-tech-lead.md'), /keeps a changelog \(`docs\/CHANGELOG\.md`\)/);
+  assert.doesNotMatch(read(root, '.claude/agents/ship-tech-lead.md'), /\{\{/);
+});

@@ -20,7 +20,7 @@ write `work/review.md`, and Bash is limited to read-only commands (`git diff/log
      the developer
    - Fit with the project's conventions
    - Simplicity (no needless abstractions), and whether tests assert real behavior
-   - Docs: changelog and any README/ADR updates required
+   - Docs: the updates listed under "Docs to update" in the plan were made, and nothing the plan did not ask for was added
 3. Write `work/review.md` with findings as a numbered list, each tagged BLOCKER, SHOULD or NIT, with file path
    and line. Only BLOCKER and SHOULD items are "required changes".
 4. End with exactly one line: `VERDICT: APPROVE` or `VERDICT: CHANGES`.

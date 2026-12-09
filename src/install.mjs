@@ -33,7 +33,8 @@ export function templateVars(root, cfg, mode) {
     INSTRUCTIONS: `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '`README.md`'} (whichever exist)`,
     TRIAGE_NOTES: cfg.triage.notes.length ? `\n## Project-specific rules\n${cfg.triage.notes.map((n) => `- ${n}`).join('\n')}\n` : '',
     REVIEW_NOTES: cfg.review.notes.map((n) => `\n   - ${n}`).join(''),
-    CHANGELOG: cfg.changelog ? ` Also add a dated row to \`${cfg.changelog}\` (read only its first 20 lines and insert the row at the top; never read the whole file).` : '',
+    CHANGELOG: cfg.changelog ? ` If the plan's "Docs to update" lists the changelog, add a dated row to \`${cfg.changelog}\` (read only its first 20 lines and insert the row at the top; never read the whole file). Do not add a row the plan did not ask for.` : '',
+    CHANGELOG_PLAN: cfg.changelog ? `\n   The project keeps a changelog (\`${cfg.changelog}\`): list it under "Docs to update" for any change beyond a comment, rename or formatting tweak, and leave it out otherwise.` : '',
   };
 }
 const render = (text, vars) => text.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? vars[k] : m));

@@ -61,6 +61,39 @@ test('guard-bash: the reviewer is read-only', () => {
   for (const [cmd, want] of cases) assert.equal(bash('ship-senior-dev', cmd), want, `reviewer: ${cmd}`);
 });
 
+test('guard-bash: reviewer false positives seen in a real run are now allowed', () => {
+  const allowed = [
+    'grep -n -i -B2 -A4 "recent-changes\\|changelog\\|significant" CLAUDE.md AGENTS.md 2>/dev/null; cat docs/x.md',
+    'grep -rn "a|b" src',
+    'cat work/review.md; echo ---; cat work/plan.md; echo ---; git status; git branch -a; git log --oneline -5',
+    'git branch -a && git status --porcelain --ignored && cat work/dev-notes.md',
+    'git branch --list "feat/*"',
+    'git branch --contains abc123',
+    'git for-each-ref --format=%(refname) refs/heads',
+    "echo 'a;b' | sort | uniq",
+  ];
+  for (const cmd of allowed) assert.equal(bash('ship-senior-dev', cmd), OK, cmd);
+});
+
+test('guard-bash: loosened reviewer rules still block writes and tricks', () => {
+  const blocked = [
+    'git branch newbranch',
+    'git branch -D old',
+    'git branch -m a b',
+    'git branch --set-upstream-to=origin/x',
+    'cat $(echo /etc/passwd)',
+    'cat `whoami`',
+    'echo x > f',
+    'echo x | tee f',
+    'grep "a" f; rm -rf build',
+    'grep "a|b" f && git commit -m x',
+    "echo 'ok' ; sed -i s/a/b/ f.ts",
+    'git stash list; git stash pop',
+  ];
+  for (const cmd of blocked) assert.equal(bash('ship-senior-dev', cmd), BLOCK, cmd);
+  assert.equal(bash('', 'rm -rf / ; echo "hi"'), BLOCK, 'segments after quotes are still inspected');
+});
+
 test('guard-bash: project config can add blocked commands', () => {
   const r = makeProject({ 'package.json': {}, '.claude/ship.config.json': { guards: { extraBlockedForAll: [{ pattern: 'terraform\\s+apply', reason: 'infra changes need a human' }] } } });
   const res = runHook(BASH, { tool_input: { command: 'terraform apply -auto-approve' } }, r);

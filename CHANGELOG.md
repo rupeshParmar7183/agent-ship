@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+Found by running a real FULL-lane `/ship` task on a real repository.
+
+- Reviewer guard: no more false positives on read-only commands. Command splitting is now quote-aware (`grep "a\\|b"` is one command), `echo`/`printf`/`sort`/`uniq`/`cut`/`tr`/`diff`/`stat` are allowed, `git branch` is allowed for listing, and more read-only git subcommands are allowed. Command substitution (`$(...)`, backticks) is now refused for the reviewer.
+- Changelog guidance no longer contradicts itself: the developer adds a changelog row only when the plan's "Docs to update" lists it, the planner is told when to list it, and the reviewer checks the plan's docs list. This removes a pointless review round on trivial changes.
+- Marketplace description and plugin author added (both manifests now validate without warnings).
+
 ## 0.2.1
 
 - `run-quiet` and the typecheck hook now write stdout and stderr to one stream, so lines keep their real order and a test runner's summary stays at the end of the tail. ANSI colors are stripped and colors are disabled in the child process (`NO_COLOR`, `FORCE_COLOR=0`, `CI=true`).

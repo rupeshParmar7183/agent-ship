@@ -41,3 +41,4 @@ Open questions: <anything the user must decide, or "none">
 5. Acceptance criteria must be observable behavior (inputs and expected outputs), not implementation steps,
    because the tester works only from them.
 6. If you are re-planning after an escalation, say what changed and why the lane moved.
+7. Keep "Docs to update" consistent with what the change needs, because the developer follows it and the reviewer checks it.{{CHANGELOG_PLAN}}
