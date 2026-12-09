@@ -1,0 +1,3 @@
+# Keep line endings identical on every OS so generated files and hashes match.
+* text=auto eol=lf
+*.png binary

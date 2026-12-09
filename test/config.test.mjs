@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { RUNTIME, makeProject, monorepo } from './helpers.mjs';
 
-const { loadConfig, detectPackageManager, checkCommand, agentRole } = await import(path.join(RUNTIME, 'lib', 'config.mjs'));
+// Dynamic imports need a file:// URL on Windows (a raw D:\\... path is rejected by the ESM loader).
+const { loadConfig, detectPackageManager, checkCommand, agentRole } = await import(pathToFileURL(path.join(RUNTIME, 'lib', 'config.mjs')).href);
 
 test('detects a pnpm monorepo: workspaces and per-workspace checks', () => {
   const cfg = loadConfig(monorepo());
