@@ -1,7 +1,8 @@
 {
   "name": "agent-ship",
+  "description": "A staged AI coding workflow for Claude Code: tech lead, developer, senior dev and tester with guard hooks and a live status board.",
   "owner": {
-    "name": "agent-ship"
+    "name": "agent-ship contributors"
   },
   "plugins": [
     {

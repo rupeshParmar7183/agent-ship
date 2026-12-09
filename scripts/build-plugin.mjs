@@ -24,11 +24,13 @@ write(path.join(out, '.claude-plugin', 'plugin.json'), {
   name: 'agent-ship',
   description: 'Tech lead, developer, senior dev and tester workflow with a /ship coordinator, guard hooks and a live status board.',
   version: VERSION,
+  author: { name: 'agent-ship contributors' },
 });
 write(path.join(out, 'hooks', 'hooks.json'), { hooks: hooksFor('plugin') });
 write(path.join(PKG_ROOT, '.claude-plugin', 'marketplace.json'), {
   name: 'agent-ship',
-  owner: { name: 'agent-ship' },
+  description: 'A staged AI coding workflow for Claude Code: tech lead, developer, senior dev and tester with guard hooks and a live status board.',
+  owner: { name: 'agent-ship contributors' },
   plugins: [{ name: 'agent-ship', source: './plugins/agent-ship', description: 'Staged AI coding workflow: triage, build, review, test.' }],
 });
 console.log(`Plugin written to ${path.relative(PKG_ROOT, out)} (version ${VERSION})`);
