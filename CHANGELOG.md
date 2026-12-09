@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- New config keys `triage.notes` and `review.notes`: project-specific rules rendered into the triage skill and the reviewer's checklist. Found while migrating a real repository (InLeet) onto agent-ship.
+
 ## 0.1.0
 
 First version.

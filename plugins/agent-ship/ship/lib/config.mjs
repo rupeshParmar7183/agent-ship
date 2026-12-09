@@ -48,6 +48,9 @@ export const DEFAULTS = {
     ],
   },
   protectedFiles: ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb', 'bun.lock'],
+  // Project-specific wording rendered into the triage skill and the reviewer prompt (needs `agent-ship update`).
+  triage: { notes: [] },
+  review: { notes: [] },
 };
 
 const readJson = (p) => {
@@ -161,6 +164,8 @@ export function loadConfig(root) {
   cfg.risk = { ...DEFAULTS.risk, ...(file.risk || {}) };
   cfg.guards = { ...DEFAULTS.guards, ...(file.guards || {}) };
   cfg.tests = { ...DEFAULTS.tests, ...(file.tests || {}) };
+  cfg.triage = { ...DEFAULTS.triage, ...(file.triage || {}) };
+  cfg.review = { ...DEFAULTS.review, ...(file.review || {}) };
   cfg.checks = { ...detected.checks, ...(file.checks || {}) };
   cfg.workspaces = file.workspaces || detected.workspaces;
   return cfg;

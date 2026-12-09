@@ -121,3 +121,17 @@ test('installed scripts work from the installed location (end-to-end smoke)', ()
   assert.equal(r.code, 0, r.stderr);
   assert.equal(JSON.parse(runCli(['config'], root).stdout).project, 'acme');
 });
+
+test('triage.notes and review.notes are rendered into the skill and the reviewer prompt', () => {
+  const root = monorepo();
+  runCli(['init'], root);
+  assert.doesNotMatch(read(root, '.claude/skills/ship-triage/SKILL.md'), /Project-specific rules/, 'nothing rendered without notes');
+  const cfgPath = path.join(root, '.claude/ship.config.json');
+  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+  writeFileSync(cfgPath, JSON.stringify({ ...cfg, triage: { notes: ['Anything touching billing.ts is FULL'] }, review: { notes: ['Guests must never see tracked data'] } }));
+  runCli(['update'], root);
+  assert.match(read(root, '.claude/skills/ship-triage/SKILL.md'), /## Project-specific rules\n- Anything touching billing\.ts is FULL/);
+  assert.match(read(root, '.claude/agents/ship-senior-dev.md'), /- Fit with the project's conventions\n   - Guests must never see tracked data/);
+  assert.doesNotMatch(read(root, '.claude/agents/ship-senior-dev.md'), /\{\{/);
+  assert.match(runCli(['doctor'], root).stdout, /✓ managed files match this version/);
+});

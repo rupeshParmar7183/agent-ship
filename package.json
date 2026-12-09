@@ -1,6 +1,6 @@
 {
   "name": "agent-ship",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A staged AI coding workflow for Claude Code: tech lead, developer, senior dev and tester, with guard hooks, a cost-aware risk check and a live status board.",
   "type": "module",
   "license": "MIT",

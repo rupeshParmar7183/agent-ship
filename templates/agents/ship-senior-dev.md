@@ -18,7 +18,7 @@ write `work/review.md`, and Bash is limited to read-only commands (`git diff/log
    - Security: authentication and authorization, input validation, secrets, injection, leaking internals in errors
    - Data safety: migrations reversible and reviewed, no destructive SQL, scripts idempotent, nothing applied by
      the developer
-   - Fit with the project's conventions
+   - Fit with the project's conventions{{REVIEW_NOTES}}
    - Simplicity (no needless abstractions), and whether tests assert real behavior
    - Docs: changelog and any README/ADR updates required
 3. Write `work/review.md` with findings as a numbered list, each tagged BLOCKER, SHOULD or NIT, with file path

@@ -31,6 +31,8 @@ export function templateVars(root, cfg, mode) {
     PROJECT: cfg.project || path.basename(root),
     SHIP: mode === 'plugin' ? '${CLAUDE_PLUGIN_ROOT}/ship' : '.claude/ship',
     INSTRUCTIONS: `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '`README.md`'} (whichever exist)`,
+    TRIAGE_NOTES: cfg.triage.notes.length ? `\n## Project-specific rules\n${cfg.triage.notes.map((n) => `- ${n}`).join('\n')}\n` : '',
+    REVIEW_NOTES: cfg.review.notes.map((n) => `\n   - ${n}`).join(''),
     CHANGELOG: cfg.changelog ? ` Also add a dated row to \`${cfg.changelog}\` (read only its first 20 lines and insert the row at the top; never read the whole file).` : '',
   };
 }

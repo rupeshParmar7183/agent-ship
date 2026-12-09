@@ -22,7 +22,7 @@ overrides a SMALL verdict when the files are sensitive.
 - Hard to reverse: migrations, deletions, scripts that mutate data
 - A very large or central file is touched (high blast radius), unless the edit is a clearly isolated one-liner
 - You are unsure
-
+{{TRIAGE_NOTES}}
 ## Output
 Put the verdict at the top of `work/plan.md`:
 ```
