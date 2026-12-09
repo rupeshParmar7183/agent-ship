@@ -1,0 +1,13 @@
+{
+  "name": "agent-ship",
+  "owner": {
+    "name": "agent-ship"
+  },
+  "plugins": [
+    {
+      "name": "agent-ship",
+      "source": "./plugins/agent-ship",
+      "description": "Staged AI coding workflow: triage, build, review, test."
+    }
+  ]
+}

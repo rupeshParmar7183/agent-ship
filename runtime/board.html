@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/ship board</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --mute:#667085; --line:#e4e7ec; --accent:#2f5bea;
+          --ok:#12805c; --okbg:#e3f5ec; --run:#2f5bea; --runbg:#e8eefc; --warn:#9a5b00; --warnbg:#fdf0d5;
+          --bad:#b42318; --badbg:#fde8e6; --idle:#667085; --idlebg:#eef0f3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151a; --card:#1a1f27; --ink:#e8ebf0; --mute:#97a1b0; --line:#2b323d; --accent:#7a9bff;
+            --ok:#5fd3a2; --okbg:#173a2d; --run:#8fabff; --runbg:#1e2a4d; --warn:#f0b955; --warnbg:#3b2d12;
+            --bad:#ff8f84; --badbg:#42201d; --idle:#97a1b0; --idlebg:#252b35; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:420px; margin:16px auto; padding:0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  h1 { font-size:14px; margin:0 0 2px; line-height:1.35; overflow-wrap:anywhere; }
+  .meta { color:var(--mute); font-size:12px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; }
+  .badge { font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px; background:var(--idlebg); color:var(--idle); }
+  .badge.full { background:var(--warnbg); color:var(--warn); } .badge.small { background:var(--okbg); color:var(--ok); }
+  .badge.high { background:var(--badbg); color:var(--bad); }
+  .steps { display:flex; gap:4px; margin:12px 0 4px; padding:0; list-style:none; }
+  .steps li { flex:1; text-align:center; font-size:10.5px; color:var(--mute); }
+  .steps .bar { height:5px; border-radius:3px; background:var(--idlebg); margin-bottom:4px; }
+  .steps .done .bar { background:var(--ok); } .steps .active .bar { background:var(--run); }
+  .steps .blocked .bar { background:var(--bad); } .steps .skipped { opacity:.45; }
+  .steps .active, .steps .done { color:var(--ink); } .steps .active { font-weight:600; }
+  .prog { display:flex; align-items:center; gap:8px; margin:10px 0 6px; font-size:12px; color:var(--mute); }
+  .prog .track { flex:1; height:6px; border-radius:3px; background:var(--idlebg); overflow:hidden; }
+  .prog .fill { height:100%; background:var(--ok); transition:width .3s; }
+  ul.tickets { list-style:none; margin:0; padding:0; }
+  .tickets li { display:flex; gap:8px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--line); }
+  .tid { font-weight:600; min-width:26px; } .ttl { flex:1; overflow-wrap:anywhere; }
+  .chip { font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; white-space:nowrap; background:var(--idlebg); color:var(--idle); }
+  .chip.developing,.chip.reviewing,.chip.testing { background:var(--runbg); color:var(--run); }
+  .chip.done { background:var(--okbg); color:var(--ok); }
+  .chip.failed,.chip.stuck { background:var(--badbg); color:var(--bad); } .chip.escalated { background:var(--warnbg); color:var(--warn); }
+  .rounds { color:var(--mute); font-size:11px; }
+  h2 { font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--mute); margin:12px 0 4px; font-weight:600; }
+  ol.events { list-style:none; margin:0; padding:0; color:var(--mute); font-size:12px; }
+  .events li { display:flex; gap:8px; padding:1px 0; } .events time { font-variant-numeric:tabular-nums; color:var(--idle); }
+  .foot { margin-top:10px; text-align:center; color:var(--mute); font-size:11px; }
+  .empty { text-align:center; color:var(--mute); padding:18px 6px; }
+  .demo { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:4px 8px; font-size:11px; margin-bottom:8px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <div id="demo" class="demo" hidden>Demo data (no /ship run connected)</div>
+  <section class="card" id="card" aria-live="polite"><div class="empty">Loading…</div></section>
+  <div class="foot" id="foot"></div>
+</main>
+<script>
+const STEPS = [['triage','Triage'],['approve','Approve'],['build','Build'],['review','Review'],['test','Test'],['done','Done']];
+const LABEL = { todo:'To do', developing:'Developing', reviewing:'In review', testing:'Testing', done:'Done', failed:'Failed', escalated:'Escalated', stuck:'Stuck' };
+const ICON = { todo:'○', developing:'▶', reviewing:'◐', testing:'◑', done:'✓', failed:'✕', escalated:'▲', stuck:'■' };
+const DEMO = (() => { const t = Date.now(); const iso = s => new Date(t - s * 1000).toISOString();
+  return { task:'Add password reset flow', branch:'claude/password-reset', lane:'FULL', risk:'HIGH', phase:'building', startedAt:iso(540), updatedAt:iso(4),
+    tickets:[{id:'T1',title:'Reset token table + migration',state:'done',reviewRounds:1},{id:'T2',title:'POST /auth/forgot-password endpoint',state:'reviewing',reviewRounds:1},
+             {id:'T3',title:'Reset page in (auth) route group',state:'todo',reviewRounds:0},{id:'T4',title:'Email template + tests',state:'todo',reviewRounds:0}],
+    events:[{t:iso(520),msg:'Task started'},{t:iso(480),msg:'Lane: FULL (risk HIGH)'},{t:iso(430),msg:'Phase: awaiting-approval'},{t:iso(300),msg:'Phase: building'},
+            {t:iso(210),msg:'T1: done'},{t:iso(60),msg:'T2: reviewing'},{t:iso(30),msg:'T2: review round 1'}] }; })();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ago = iso => { const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
+  return s < 60 ? s + 's' : s < 3600 ? Math.floor(s/60) + 'm ' + (s%60) + 's' : Math.floor(s/3600) + 'h ' + Math.floor(s%3600/60) + 'm'; };
+
+function stageStates(s) {
+  const full = s.lane === 'FULL', tk = s.tickets || [], any = st => tk.some(t => st.includes(t.state));
+  const order = { triage:0, 'awaiting-approval':1, building:2, verifying:4, done:5, blocked:-1 };
+  let cur = order[s.phase] ?? 0;
+  if (s.phase === 'building' && full && any(['reviewing'])) cur = 3;
+  const out = {};
+  STEPS.forEach(([k], i) => {
+    out[k] = (!full && (k === 'approve' || k === 'review') && s.lane !== 'PENDING') ? 'skipped'
+           : s.phase === 'done' ? 'done' : i < cur ? 'done' : i === cur ? 'active' : 'pending';
+  });
+  if (s.phase === 'blocked') { const b = tk.some(t => t.state === 'stuck' || t.state === 'failed'); const idx = any(['testing']) ? 4 : any(['reviewing']) ? 3 : 2;
+    STEPS.forEach(([k], i) => { if (i < idx && out[k] !== 'skipped') out[k] = 'done'; if (i === idx) out[k] = 'blocked'; if (i > idx && out[k] !== 'skipped') out[k] = 'pending'; }); }
+  return out;
+}
+
+function render(s, isDemo) {
+  $('demo').hidden = !isDemo;
+  if (!s || s.empty) { $('card').innerHTML = '<div class="empty">Waiting for a <b>/ship</b> run…<br><span style="font-size:11px">Status appears here as soon as the coordinator starts.</span></div>'; $('foot').textContent = ''; return; }
+  const st = stageStates(s), tk = s.tickets || [], done = tk.filter(t => t.state === 'done').length;
+  const pct = tk.length ? Math.round(done / tk.length * 100) : (s.phase === 'done' ? 100 : 0);
+  const laneCls = s.lane === 'FULL' ? 'full' : s.lane === 'SMALL' ? 'small' : '';
+  $('card').innerHTML =
+    `<h1>${esc(s.task)}</h1>
+     <div class="meta"><span class="badge ${laneCls}">${esc(s.lane)}</span>${s.risk ? `<span class="badge ${s.risk === 'HIGH' ? 'high' : ''}">risk ${esc(s.risk)}</span>` : ''}
+       <span>${esc(s.phase)}</span><span>⏱ ${ago(s.startedAt)}</span>${s.branch ? `<span title="branch">⎇ ${esc(s.branch)}</span>` : ''}</div>
+     <ol class="steps" aria-label="Pipeline">${STEPS.map(([k, n]) => `<li class="${st[k]}" title="${st[k]}"><div class="bar"></div>${n}${st[k] === 'skipped' ? '<br>(skipped)' : ''}</li>`).join('')}</ol>
+     <div class="prog"><span>${done}/${tk.length} tickets</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span>${pct}%</span></div>
+     <ul class="tickets">${tk.map(t => `<li><span class="tid">${esc(t.id)}</span><span class="ttl">${esc(t.title)}${t.reviewRounds ? ` <span class="rounds">· review ×${t.reviewRounds}</span>` : ''}</span>
+        <span class="chip ${t.state}">${ICON[t.state] || '○'} ${LABEL[t.state] || esc(t.state)}</span></li>`).join('') || '<li class="rounds">No tickets yet</li>'}</ul>
+     <h2>Activity</h2><ol class="events">${(s.events || []).slice(-6).reverse().map(e => `<li><time>${ago(e.t)}</time><span>${esc(e.msg)}</span></li>`).join('')}</ol>`;
+  $('foot').textContent = 'Updated ' + ago(s.updatedAt) + ' ago · refreshes every 2s';
+}
+
+const forceDemo = new URLSearchParams(location.search).has('demo');
+async function tick() {
+  if (forceDemo) return render(DEMO, true);
+  try { const r = await fetch('status.json', { cache: 'no-store' }); if (!r.ok) throw 0; render(await r.json(), false); }
+  catch { render(DEMO, true); }
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>
