@@ -60,6 +60,18 @@ test('run-quiet: runs a configured check, keeps the exit code, saves the full lo
   assert.equal(logs.length, 1);
 });
 
+test('run-quiet: keeps stdout/stderr in real order, strips colors, ends with the summary', () => {
+  const root = makeProject({
+    'package.json': { name: 'o' },
+    'mixed.mjs': 'process.stdout.write("first\\n"); process.stderr.write("\\u001b[31mmiddle (stderr, red)\\u001b[0m\\n"); process.stdout.write("Tests: 3 passed\\n");',
+    '.claude/ship.config.json': { checks: { test: 'node mixed.mjs' } },
+  });
+  const out = runNode(QUIET, ['test'], root).stdout;
+  const body = out.slice(out.indexOf('first'));
+  assert.equal(body.trim(), 'first\nmiddle (stderr, red)\nTests: 3 passed');
+  assert.doesNotMatch(out, /\u001b/);
+});
+
 test('run-quiet: refuses unknown checks and unsafe extra arguments', () => {
   const root = makeProject({ 'package.json': {}, '.claude/ship.config.json': { checks: { test: 'node -v' } } });
   assert.equal(runNode(QUIET, ['deploy'], root).code, 2);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- `run-quiet` and the typecheck hook now write stdout and stderr to one stream, so lines keep their real order and a test runner's summary stays at the end of the tail. ANSI colors are stripped and colors are disabled in the child process (`NO_COLOR`, `FORCE_COLOR=0`, `CI=true`).
+
 ## 0.2.0
 
 - New config keys `triage.notes` and `review.notes`: project-specific rules rendered into the triage skill and the reviewer's checklist. Found while migrating a real repository (InLeet) onto agent-ship.
