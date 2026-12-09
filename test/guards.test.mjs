@@ -71,6 +71,8 @@ test('guard-bash: reviewer false positives seen in a real run are now allowed', 
     'git branch --contains abc123',
     'git for-each-ref --format=%(refname) refs/heads',
     "echo 'a;b' | sort | uniq",
+    'cd /tmp/proj/apps/web/src/lib && cat difficulty-summary.ts difficulty-summary.test.ts',
+    'cd apps/web && git diff --stat && which node',
   ];
   for (const cmd of allowed) assert.equal(bash('ship-senior-dev', cmd), OK, cmd);
 });
@@ -89,6 +91,9 @@ test('guard-bash: loosened reviewer rules still block writes and tricks', () => 
     'grep "a|b" f && git commit -m x',
     "echo 'ok' ; sed -i s/a/b/ f.ts",
     'git stash list; git stash pop',
+    'cd /tmp/x && rm -rf build',
+    'cd apps && git commit -m x',
+    'cd /tmp/x && echo hi > f',
   ];
   for (const cmd of blocked) assert.equal(bash('ship-senior-dev', cmd), BLOCK, cmd);
   assert.equal(bash('', 'rm -rf / ; echo "hi"'), BLOCK, 'segments after quotes are still inspected');

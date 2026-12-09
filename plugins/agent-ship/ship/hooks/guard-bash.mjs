@@ -82,7 +82,7 @@ if (agent === 'senior-dev') {
   const cleaned = cmd.replace(/\d?>&\d|\d?>\s*\/dev\/null/g, '');
   if (/>/.test(cleaned)) deny('the reviewer is read-only: no output redirection.');
   if (/\$\(|`|<\(/.test(cmd)) deny('the reviewer may not use command substitution.');
-  const READ_ONLY = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd', 'git', 'echo', 'printf', 'true', 'sort', 'uniq', 'cut', 'tr', 'diff', 'stat', 'basename', 'dirname', 'realpath']);
+  const READ_ONLY = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd', 'git', 'echo', 'printf', 'true', 'sort', 'uniq', 'cut', 'tr', 'diff', 'stat', 'basename', 'dirname', 'realpath', 'cd', 'which']);
   const GIT_READ = new Set(['diff', 'log', 'status', 'show', 'rev-parse', 'ls-files', 'blame', 'merge-base', 'cat-file', 'rev-list', 'diff-tree', 'grep', 'show-ref', 'for-each-ref', 'ls-tree', 'shortlog', 'describe', 'name-rev']);
   // `git branch` is only allowed for listing (never create/delete/rename).
   const branchIsListing = (args) => {

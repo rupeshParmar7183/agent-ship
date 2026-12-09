@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Reviewer guard: `cd` and `which` are allowed (found when a real reviewer ran `cd <dir> && cat ...` and was blocked three times). Anything chained after `cd` is still checked command by command.
+
 ## 0.2.2
 
 Found by running a real FULL-lane `/ship` task on a real repository.
