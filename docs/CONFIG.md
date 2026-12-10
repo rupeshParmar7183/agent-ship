@@ -15,6 +15,8 @@ Resolution order, later wins: built-in defaults, auto-detected project facts (pa
 | `guards` | object | Extra blocked commands. See below. |
 | `tests.patterns` | regex[] | Paths the tester may edit. Defaults cover `*.spec.*`, `*.test.*`, `test/`, `tests/`, `__tests__/`, `*_test.go`, `test_*.py`, `*_spec.rb`, ... |
 | `protectedFiles` | string[] | Files no subagent may edit (lockfiles by default). |
+| `tools` | string[] | Which AI tools get entry points: `claude` (default), `copilot`, `cursor`, `gemini`, `codex`, `generic`. Set with `init --tools ...`; see [TOOLS.md](TOOLS.md). |
+| `ci` | string or null | `"github"` adds a pull-request check that runs `verify` (set with `init --ci github`). |
 | `triage.notes` | string[] | Project-specific triage rules, rendered into the `ship-triage` skill (for example "touching `billing.service.ts` is always FULL"). |
 | `review.notes` | string[] | Extra checks for the reviewer, rendered as bullets in its checklist (for example a product rule that every change must respect). |
 

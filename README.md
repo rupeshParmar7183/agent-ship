@@ -97,13 +97,16 @@ See [docs/CONFIG.md](docs/CONFIG.md) for every option and [docs/HOW-IT-WORKS.md]
 
 Put recipes in `.claude/skills/<name>/SKILL.md` ("how we add an API endpoint", "how we write migrations"). The tech lead lists the ones that apply in the plan, and the developer loads them on demand. This keeps the always-on instructions short.
 
-## Other AI tools
+## Other AI tools (Copilot, Cursor, Gemini CLI, Codex, any chat)
 
-The `/ship` flow, subagents and hooks are **Claude Code only**. What carries over:
+The workflow has a tool-independent core, and `--tools` adds native entry points for each tool:
 
-- `AGENTS.md` (the installer writes a managed rules block). Many tools read it; Claude Code reads it when there is no `CLAUDE.md`, so the installer adds an `@AGENTS.md` import to an existing `CLAUDE.md`.
-- The helper scripts in `.claude/ship/` are plain Node and run in any tool that can run shell commands.
-- The role prompts in `.claude/agents/` can be pasted into other tools by hand.
+```bash
+npx github:rupeshParmar7183/agent-ship init --tools claude,copilot       # pick the tools you use (or: all)
+npx github:rupeshParmar7183/agent-ship init --tools all --ci github      # plus a pull-request check for any tool
+```
+
+Outside Claude Code there are no subagents or live hooks, so one agent plays each role in turn and **`agent-ship verify`** checks the real git changes after every step (and in CI). That is weaker than Claude Code's independent contexts and blocking hooks, and the entry-point formats for Copilot, Cursor, Gemini CLI and Codex are not yet verified in the real tools. Read [docs/TOOLS.md](docs/TOOLS.md) for exactly what each tool gets and what is verified.
 
 ## Commands
 
@@ -112,10 +115,11 @@ The `/ship` flow, subagents and hooks are **Claude Code only**. What carries ove
 | `agent-ship init` / `update` | install or refresh managed files; files you edited are left alone (`--force` overwrites) |
 | `agent-ship doctor` | verify the install |
 | `agent-ship config` | print the resolved configuration |
+| `agent-ship verify` | check the actual git changes against the rules, for any tool (`--role`, `--base`, `--fail-on-risk`) |
 | `agent-ship board` | live status board (`--port N`, `--demo`) |
 | `agent-ship uninstall` | remove what was installed; keeps your config and `work/` |
 
-Options: `--dir <path>`, `--no-agents-md`, `--no-claude-md`.
+Options: `--dir <path>`, `--tools <list>`, `--ci github`, `--no-agents-md`, `--no-claude-md`.
 
 ## Safety notes
 

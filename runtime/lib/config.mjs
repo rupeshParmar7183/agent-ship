@@ -48,6 +48,9 @@ export const DEFAULTS = {
     ],
   },
   protectedFiles: ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb', 'bun.lock'],
+  // Which AI tools get entry points (claude, copilot, cursor, gemini, codex, generic) and optional CI ("github").
+  tools: ['claude'],
+  ci: null,
   // Project-specific wording rendered into the triage skill and the reviewer prompt (needs `agent-ship update`).
   triage: { notes: [] },
   review: { notes: [] },

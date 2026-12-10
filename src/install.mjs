@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdir
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_FILE, detect, loadConfig } from '../runtime/lib/config.mjs';
+import { BLOCK_FILES, adapterPlan, normalizeTools } from './adapters.mjs';
 
 export const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const VERSION = JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
@@ -115,9 +116,42 @@ function loadManifest(root) {
   return existsSync(p) ? JSON.parse(readText(p)) : { version: null, files: {} };
 }
 
+// ---- every file agent-ship owns for this config (Claude Code files, the shared runtime, and tool adapters) ------
+export function ownedFiles(root, cfg, tools = normalizeTools(cfg.tools)) {
+  const owned = new Map(); // repo-relative path -> content
+  for (const [rel, content] of plan(root, cfg, 'project')) {
+    if (tools.includes('claude') || rel.startsWith('ship/')) owned.set(`.claude/${rel}`, content); // the runtime is shared by every tool
+  }
+  const ad = adapterPlan({ PKG_ROOT, render, vars: templateVars(root, cfg, 'project') }, tools, { ci: cfg.ci });
+  for (const [p, c] of ad.files) owned.set(p, c);
+  return { owned, blocks: ad.blocks };
+}
+
+function pruneUp(root, rel) {
+  let d = path.dirname(path.join(root, rel));
+  while (d.startsWith(root) && d !== root && existsSync(d) && !readdirSync(d).length) {
+    rmdirSync(d);
+    d = path.dirname(d);
+  }
+}
+
+// Removes our block from a file we do not own; deletes the file only if nothing else is left in it.
+function stripBlockFile(root, rel, header) {
+  const p = path.join(root, rel);
+  if (!existsSync(p)) return false;
+  const t = readText(p);
+  const out = removeBlock(t, BLOCK_START, BLOCK_END);
+  if (out === t) return false;
+  if (!out.trim() || out.trim() === header.trim()) {
+    rmSync(p);
+    pruneUp(root, rel); // do not leave an empty .github/ behind
+  } else writeFile(p, out);
+  return true;
+}
+
 // ---- init / update ---------------------------------------------------------------------------------------------
 export function init(root, opts = {}) {
-  const report = { created: [], updated: [], unchanged: [], conflicts: [], notes: [] };
+  const report = { created: [], updated: [], unchanged: [], conflicts: [], removed: [], notes: [] };
   const cfgPath = path.join(root, CONFIG_FILE);
   const detected = detect(root);
   if (!existsSync(cfgPath)) {
@@ -127,13 +161,20 @@ export function init(root, opts = {}) {
     );
     report.created.push(CONFIG_FILE);
   }
+  if (opts.tools || opts.ci) { // remember the choice in the project config, so `update` keeps it
+    const c = JSON.parse(readText(cfgPath));
+    if (opts.tools) c.tools = normalizeTools(opts.tools);
+    if (opts.ci) c.ci = opts.ci === 'none' ? null : opts.ci;
+    writeFile(cfgPath, JSON.stringify(c, null, 2) + '\n');
+  }
   const cfg = loadConfig(root);
+  const tools = normalizeTools(cfg.tools);
   const manifest = loadManifest(root);
   const next = {};
+  const { owned, blocks } = ownedFiles(root, cfg, tools);
 
-  for (const [rel, content] of plan(root, cfg, 'project')) {
-    const target = path.join(root, '.claude', rel);
-    const rp = `.claude/${rel}`;
+  for (const [rp, content] of owned) {
+    const target = path.join(root, rp);
     const hash = sha(content);
     next[rp] = hash;
     if (!existsSync(target)) {
@@ -151,8 +192,32 @@ export function init(root, opts = {}) {
       next[rp] = manifest.files[rp] ?? current; // keep tracking what is on disk
     }
   }
+  // Files from an earlier install that this configuration no longer wants (for example a tool was deselected).
+  for (const [rp, hash] of Object.entries(manifest.files)) {
+    if (owned.has(rp) || !existsSync(path.join(root, rp))) continue;
+    if (sha(readFileSync(path.join(root, rp))) === hash) {
+      rmSync(path.join(root, rp));
+      pruneUp(root, rp);
+      report.removed.push(rp);
+    } else {
+      report.conflicts.push(`${rp} (no longer managed; kept because you edited it)`);
+      next[rp] = hash;
+    }
+  }
   writeFile(path.join(root, MANIFEST), JSON.stringify({ version: VERSION, files: next }, null, 2) + '\n');
-  mergeSettings(root);
+  if (tools.includes('claude')) mergeSettings(root);
+  else stripSettings(root);
+
+  // Managed blocks in shared files (copilot-instructions.md, GEMINI.md): added for selected tools, removed otherwise.
+  for (const b of blocks) {
+    const p = path.join(root, b.file);
+    const had = existsSync(p);
+    writeFile(p, upsertBlock(had ? readText(p) : b.header, BLOCK_START, BLOCK_END, b.body));
+    report.notes.push(`${had ? 'updated' : 'created'} ${b.file} (managed block between agent-ship markers)`);
+  }
+  for (const [tool, [file, header]] of Object.entries(BLOCK_FILES)) {
+    if (!tools.includes(tool) && stripBlockFile(root, file, header)) report.notes.push(`removed the agent-ship block from ${file}`);
+  }
 
   // .gitignore: keep handoff files out of git
   const gi = path.join(root, '.gitignore');
@@ -175,6 +240,7 @@ export function init(root, opts = {}) {
     }
   }
   report.cfg = cfg;
+  report.tools = tools;
   return report;
 }
 
@@ -187,10 +253,14 @@ export function uninstall(root) {
     if (!existsSync(target)) continue;
     if (sha(readFileSync(target)) === hash) {
       rmSync(target);
+      pruneUp(root, rp);
       report.removed.push(rp);
     } else report.kept.push(`${rp} (modified by you)`);
   }
-  if (existsSync(path.join(root, MANIFEST))) rmSync(path.join(root, MANIFEST));
+  if (existsSync(path.join(root, MANIFEST))) {
+    rmSync(path.join(root, MANIFEST));
+    pruneUp(root, MANIFEST);
+  }
   stripSettings(root);
   for (const f of ['AGENTS.md', 'CLAUDE.md']) {
     const p = path.join(root, f);
@@ -202,13 +272,9 @@ export function uninstall(root) {
       report.notes.push(`removed the agent-ship block from ${f}`);
     }
   }
-  // prune empty directories under .claude
-  const prune = (d) => {
-    if (!existsSync(d)) return;
-    for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) prune(path.join(d, e.name));
-    if (!readdirSync(d).length) rmdirSync(d);
-  };
-  for (const d of ['ship', 'agents', 'commands', 'skills']) prune(path.join(root, '.claude', d));
+  for (const [file, header] of Object.values(BLOCK_FILES)) {
+    if (stripBlockFile(root, file, header)) report.notes.push(`removed the agent-ship block from ${file}`);
+  }
   report.notes.push('left .claude/ship.config.json and work/ in place (your data)');
   return report;
 }
@@ -224,22 +290,33 @@ export function doctor(root) {
   add(manifest.version ? 'ok' : 'fail', 'installed', manifest.version ? `agent-ship ${manifest.version} (this CLI is ${VERSION})` : 'run `agent-ship init`');
   if (!manifest.version) return out;
   const cfg = loadConfig(root);
+  const tools = normalizeTools(cfg.tools);
+  add('ok', 'tools', tools.join(', '));
   const configured = Object.entries(cfg.checks).filter(([, v]) => v).map(([k]) => k);
   add(existsSync(path.join(root, CONFIG_FILE)) ? 'ok' : 'warn', 'config file', CONFIG_FILE);
   add(configured.includes('test') ? 'ok' : 'warn', 'test check configured', configured.length ? `checks: ${configured.join(', ')}` : 'none found; edit checks in ' + CONFIG_FILE);
   add(configured.includes('typecheck') ? 'ok' : 'warn', 'typecheck check configured', 'the developer hook skips typechecking without it');
   const stale = [];
   const modified = [];
-  for (const [rel, content] of plan(root, cfg, 'project')) {
-    const t = path.join(root, '.claude', rel);
-    if (!existsSync(t)) stale.push(`.claude/${rel}`);
-    else if (sha(readFileSync(t)) !== sha(content)) modified.push(`.claude/${rel}`);
+  const { owned } = ownedFiles(root, cfg, tools);
+  for (const [rp, content] of owned) {
+    const t = path.join(root, rp);
+    if (!existsSync(t)) stale.push(rp);
+    else if (sha(readFileSync(t)) !== sha(content)) modified.push(rp);
   }
   add(stale.length ? 'fail' : 'ok', 'all managed files present', stale.slice(0, 3).join(', '));
   add(modified.length ? 'warn' : 'ok', 'managed files match this version', modified.length ? `${modified.length} differ (edited, or run \`agent-ship update\`)` : '');
-  const sp = path.join(root, '.claude', 'settings.json');
-  const hooksOk = existsSync(sp) && Object.values(JSON.parse(readText(sp)).hooks || {}).flat().some(isOurs);
-  add(hooksOk ? 'ok' : 'fail', 'guard hooks registered', '.claude/settings.json');
+  if (tools.includes('claude')) {
+    const sp = path.join(root, '.claude', 'settings.json');
+    const hooksOk = existsSync(sp) && Object.values(JSON.parse(readText(sp)).hooks || {}).flat().some(isOurs);
+    add(hooksOk ? 'ok' : 'fail', 'guard hooks registered', '.claude/settings.json');
+  }
+  for (const [tool, [file]] of Object.entries(BLOCK_FILES)) {
+    if (!tools.includes(tool)) continue;
+    const p = path.join(root, file);
+    add(existsSync(p) && readText(p).includes(BLOCK_START) ? 'ok' : 'fail', `${file} has the shared rules`, tool);
+  }
+  if (tools.some((t) => t !== 'claude')) add('warn', 'non-Claude tools have no live guard hooks', 'run `agent-ship verify` after each step, as a git hook, or in CI (see docs/TOOLS.md)');
   add(existsSync(path.join(root, 'node_modules')) || !existsSync(path.join(root, 'package.json')) ? 'ok' : 'warn', 'dependencies installed', 'the typecheck hook is skipped until they are');
   const ap = path.join(root, 'AGENTS.md');
   add(existsSync(ap) && readText(ap).includes(BLOCK_START) ? 'ok' : 'warn', 'shared rules in AGENTS.md');

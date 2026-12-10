@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+Works with other AI tools (see docs/TOOLS.md).
+
+- `init --tools claude,copilot,cursor,gemini,codex,generic|all`: native entry points per tool (Copilot prompt file and custom agents, Cursor rule and command, Gemini CLI command, Codex skill) on top of a tool-independent core: single-agent role prompts and `/ship` procedure under `.claude/ship/portable/`. The choice is saved in the config and kept by `update`; deselecting a tool removes its files.
+- `agent-ship verify` (and `.claude/ship/verify.mjs`): checks the actual git changes against the rules for any tool: secrets, tracked handoff files, hand-edited lockfiles, workflow tampering, role limits (tester edits tests only; tech lead and reviewer change nothing), and the risk of the real change. Exit codes 0/1/2/3, `--base` for CI.
+- `init --ci github`: a pull-request check that runs `verify`, so changes from any tool (including the Copilot cloud agent) are checked.
+- Shared rules are written to `.github/copilot-instructions.md` and `GEMINI.md` as managed blocks that keep your own text.
+- Entry-point formats for non-Claude tools come from secondary sources and are NOT verified against the vendors' documentation or run in the real tools.
+
 ## 0.2.3
 
 - Reviewer guard: `cd` and `which` are allowed (found when a real reviewer ran `cd <dir> && cat ...` and was blocked three times). Anything chained after `cd` is still checked command by command.

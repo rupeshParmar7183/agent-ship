@@ -34,6 +34,10 @@ Hooks registered in `.claude/settings.json` (or the plugin's `hooks.json`):
 
 Hooks identify the calling subagent from the `agent_type` field and normalize plugin-scoped names such as `agent-ship:ship-tester`.
 
+## Other tools
+
+Outside Claude Code the same stages run as one agent playing each role in turn (`.claude/ship/portable/`), and `verify.mjs` checks the real git changes after each step instead of hooks blocking actions beforehand. Details and verification status: [TOOLS.md](TOOLS.md).
+
 ## Cost controls
 
 Cheap triage, a strong model only for FULL plans and HIGH-risk review, `run-quiet` log trimming, `maxTurns` limits per agent, the `STUCK:` stop rule, and on-demand project skills instead of long always-on instructions.

@@ -1,0 +1,19 @@
+name: agent-ship verify
+
+# Checks pull requests from ANY AI tool (Copilot cloud agent, Cursor, Codex, Claude Code, people) against the
+# agent-ship rules: no secrets, no tracked handoff files, no hand-edited lockfiles, and a risk report.
+on:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify the change against the agent-ship rules
+        run: node .claude/ship/verify.mjs --base origin/${{ github.base_ref }}
