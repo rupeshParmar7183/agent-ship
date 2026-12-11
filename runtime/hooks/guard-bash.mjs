@@ -75,6 +75,7 @@ if (!agent) process.exit(0); // the coordinator/main session stops here
 const GIT_WRITE = /\bgit\s+(push|commit|merge|rebase|reset|checkout|switch|stash|clean|cherry-pick|tag|restore|add|rm|mv|am|apply|branch\s+-[dDmM])\b/;
 if (GIT_WRITE.test(cmd)) deny('subagents must not change git state. The coordinator (/ship) commits; leave your changes in the working tree.');
 for (const r of blockedRules(cfg, true)) if (r.re.test(cmd)) deny(r.reason);
+if (/tickets\.mjs\s+(mark|add|import|init)\b/.test(cmd)) deny('subagents may read tickets (status, next, show, trace) but only the coordinator changes them.');
 if (/(^|[\s/'"=])\.env(\.[\w-]+)?($|[\s'"])/.test(cmd) && !/\.env\.(example|sample|template)\b/.test(cmd)) deny('do not read or write .env files; they hold secrets.');
 
 // ---- (3) reviewer: read-only ---------------------------------------------------------------------------

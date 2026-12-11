@@ -35,12 +35,17 @@ if (!agent) process.exit(0); // coordinator/main session: no role restrictions
 if (rel.startsWith('../') || path.isAbsolute(rel)) deny(`subagents may only edit files inside the project (got ${filePath}).`);
 if (rel.startsWith('.git/') || cfg.protectedFiles.includes(rel)) deny(`${rel} must not be edited by hand.`);
 if (rel.startsWith('.claude/')) deny('subagents may not change the agent workflow itself (.claude/).');
+const ticketsDir = String(cfg.tickets?.dir || 'docs/ship').replace(/^\.?\//, '').replace(/\/$/, '');
+if (rel === ticketsDir || rel.startsWith(`${ticketsDir}/`)) deny('ticket files change only through tickets.mjs, run by the coordinator (status and log stay trustworthy).');
 
 const isTestFile = compile(cfg.tests.patterns).some((r) => r.re.test(rel));
 
 switch (agent) {
   case 'tech-lead':
     if (rel !== 'work/plan.md') deny('the tech-lead may only write work/plan.md (it plans, it does not code).');
+    break;
+  case 'planner':
+    if (rel !== 'work/initiative-plan.md') deny('the planner may only write work/initiative-plan.md; the coordinator imports it into tickets.');
     break;
   case 'senior-dev':
     if (rel !== 'work/review.md') deny('the reviewer may only write work/review.md (it reviews, it does not fix).');

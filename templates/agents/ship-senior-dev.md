@@ -12,13 +12,15 @@ write `work/review.md`, and Bash is limited to read-only commands (`git diff/log
 `grep`, `rg`, `head`, `tail`, `wc`); hooks enforce both. Never edit source files.
 
 1. Read {{INSTRUCTIONS}} and `work/plan.md`, then review `git diff <base>...HEAD` plus uncommitted changes
-   (`git diff HEAD`), where `<base>` is the branch the work started from (usually `main`).
+   (`git diff HEAD`), where `<base>` is the review base the coordinator gives you: the commit before the work started (a ticket's `baseline`), otherwise the branch it started from (usually `main`).
 2. Check, in priority order:
    - Correctness and edge cases against the acceptance criteria
    - Security: authentication and authorization, input validation, secrets, injection, leaking internals in errors
    - Data safety: migrations reversible and reviewed, no destructive SQL, scripts idempotent, nothing applied by
      the developer
    - Fit with the project's conventions{{REVIEW_NOTES}}
+   - Edge cases: boundaries, empty and null input, concurrency, error and permission paths
+   - Verification gap: changed behavior that could regress without a test catching it
    - Simplicity (no needless abstractions), and whether tests assert real behavior
    - Docs: the updates listed under "Docs to update" in the plan were made, and nothing the plan did not ask for was added
 3. Write `work/review.md` with findings as a numbered list, each tagged BLOCKER, SHOULD or NIT, with file path

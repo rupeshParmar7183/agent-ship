@@ -15,6 +15,12 @@ overrides a SMALL verdict when the files are sensitive.
 - Acceptance criteria fit in a few lines
 - Existing tests cover the area, or one small new test can
 
+## SPLIT if the request is not one task
+- It contains two or more independent goals (each could be built, tested and merged alone), or
+- it is clearly bigger than one ticket (more than about 10 files or 500 changed lines)
+
+Do not plan it. Write `Lane: SPLIT` and name the independent parts in `Reason`. The coordinator stops: small unrelated parts are run as separate tasks, big or connected ones are sliced into tickets with `/ship-plan`, so each part gets its own lane, risk and review.
+
 ## FULL if ANY is true
 - Many files, or the change alters how modules interact
 - Database schema/migration, API contract, auth, permissions, user data, payments, or infrastructure/CI
@@ -26,7 +32,7 @@ overrides a SMALL verdict when the files are sensitive.
 ## Output
 Put the verdict at the top of `work/plan.md`:
 ```
-Lane: SMALL | FULL
+Lane: SMALL | FULL | SPLIT
 Reason: <one or two sentences tied to the rules above>
 ```
 A coordinator override (`--small` / `--full`) wins, but note your own view if it differs. Every ticket needs a

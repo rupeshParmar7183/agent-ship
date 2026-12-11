@@ -143,3 +143,15 @@ test('guard-files: role limits', () => {
   const outside = runHook(FILES, { agent_type: 'ship-developer', cwd: root, tool_input: { file_path: '/etc/passwd' } }, root);
   assert.equal(outside.code, BLOCK, 'outside the project');
 });
+
+test('planner role: writes only its plan file; no subagent edits ticket files or changes tickets', () => {
+  const rel = (agent, f) => file(agent, f);
+  assert.equal(rel('ship-planner', 'work/initiative-plan.md'), OK);
+  assert.equal(rel('ship-planner', 'src/a.ts'), BLOCK);
+  assert.equal(rel('ship-planner', 'docs/ship/check-in/tickets/T-001-x.md'), BLOCK);
+  for (const agent of ['ship-developer', 'ship-tester', 'ship-tech-lead', 'ship-senior-dev']) assert.equal(rel(agent, 'docs/ship/check-in/initiative.md'), BLOCK, agent);
+  assert.equal(file('', 'docs/ship/check-in/initiative.md'), OK, 'the coordinator may');
+  for (const c of ['node .claude/ship/tickets.mjs mark T-001 done', 'node .claude/ship/tickets.mjs add x "y"', 'node .claude/ship/tickets.mjs import work/p.md', 'node .claude/ship/tickets.mjs init z']) assert.equal(bash('ship-developer', c), BLOCK, c);
+  for (const c of ['node .claude/ship/tickets.mjs next', 'node .claude/ship/tickets.mjs show T-001 --json', 'node .claude/ship/tickets.mjs trace']) assert.equal(bash('ship-developer', c), OK, c);
+  assert.equal(bash('', 'node .claude/ship/tickets.mjs mark T-001 built'), OK, 'the coordinator may');
+});

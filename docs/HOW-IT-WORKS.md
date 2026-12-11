@@ -34,6 +34,10 @@ Hooks registered in `.claude/settings.json` (or the plugin's `hooks.json`):
 
 Hooks identify the calling subagent from the `agent_type` field and normalize plugin-scoped names such as `agent-ship:ship-tester`.
 
+## Planning and tickets
+
+For work bigger than one task, `/ship-plan` slices a request into an initiative with numbered requirements and ordered tickets (planner role, strong model, you approve). A script validates and lints the slice before anything is stored. `/ship T-003` then builds one ticket: the ticket's criteria are the spec, its baseline commit is the review base, and the build stops at `built`. See [TICKETS.md](TICKETS.md).
+
 ## Other tools
 
 Outside Claude Code the same stages run as one agent playing each role in turn (`.claude/ship/portable/`), and `verify.mjs` checks the real git changes after each step instead of hooks blocking actions beforehand. Details and verification status: [TOOLS.md](TOOLS.md).

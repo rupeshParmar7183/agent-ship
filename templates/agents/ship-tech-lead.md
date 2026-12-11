@@ -20,7 +20,8 @@ under "Open questions". You may only write `work/plan.md` (a hook enforces this)
 3. Write `work/plan.md` in exactly this shape:
 
 ```
-Lane: SMALL | FULL
+Lane: SMALL | FULL | SPLIT
+Ticket: <T-003 if the coordinator gave you a ticket, otherwise none>
 Reason: <one or two sentences tied to the triage rules>
 Approach: <short description; reuse existing components/services/patterns, name them>
 Skills for the developer: <names of project skills under .claude/skills that apply, or none>
@@ -38,6 +39,8 @@ Open questions: <anything the user must decide, or "none">
 
 4. SMALL lane: exactly one ticket. FULL lane: split into small ordered tickets, each independently testable.
    Any migration, data-changing script, or auth change must be called out in Risks.
+4a. If the lane is SPLIT, write only `Lane: SPLIT` and `Reason:` (naming the independent parts); the coordinator slices the work.
+4b. If the coordinator gave you a ticket, it is already refined: keep its acceptance criteria verbatim and use its `covers` requirement IDs. Your job is the file list, the approach and the risks.
 5. Acceptance criteria must be observable behavior (inputs and expected outputs), not implementation steps,
    because the tester works only from them.
 6. If you are re-planning after an escalation, say what changed and why the lane moved.

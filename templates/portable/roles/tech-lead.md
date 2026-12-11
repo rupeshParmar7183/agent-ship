@@ -13,7 +13,8 @@ You may be asked twice: first for a quick triage and draft plan, then (FULL lane
 Write `work/plan.md` in exactly this shape:
 
 ```
-Lane: SMALL | FULL
+Lane: SMALL | FULL | SPLIT
+Ticket: <T-003 if the coordinator gave you a ticket, otherwise none>
 Reason: <one or two sentences tied to the triage rules>
 Approach: <short description; reuse existing components/services/patterns, name them>
 Skills for the developer: <names of project skills or recipes that apply, or none>
@@ -29,6 +30,8 @@ Docs to update: <changelog, README, ADR if needed>
 Open questions: <anything the human must decide, or "none">
 ```
 
+- If the lane is SPLIT, write only `Lane: SPLIT` and `Reason:` (naming the independent parts); the coordinator slices the work.
+- If the coordinator gave you a ticket, it is already refined: keep its acceptance criteria verbatim and use its `covers` requirement IDs. Your job is the file list, the approach and the risks.
 - SMALL lane: exactly one ticket. FULL lane: small ordered tickets, each independently testable.
 - Any migration, data-changing script or auth change goes in Risks.
 - Acceptance criteria are observable behavior (inputs and expected outputs), not implementation steps, because the tester works only from them.

@@ -141,3 +141,14 @@ test('renames and deletions are seen', () => {
   git(root, 'rm', '-q', '-f', 'src/a.test.ts');
   assert.ok(json(root).changed.includes('src/a.test.ts'));
 });
+
+test('planner changes no tracked files, and no role may touch ticket files', () => {
+  const root = repo();
+  assert.equal(verify(root, '--role', 'planner').code, 0);
+  put(root, 'src/a.ts', 'changed\n');
+  assert.equal(verify(root, '--role', 'planner').code, 1);
+  const r2 = repo();
+  put(r2, 'docs/ship/x/tickets/T-001-a.md', 'x\n');
+  for (const role of ['developer', 'tester', 'planner', 'tech-lead', 'senior-dev']) assert.match(verify(r2, '--role', role).stdout, /ticket files change only through tickets\.mjs/, role);
+  assert.equal(verify(r2).code, 0, 'a plain check allows ticket files (the planning commit)');
+});

@@ -21,6 +21,8 @@ Usage: agent-ship <command> [options]
   update       Refresh managed files; files you edited are left alone (use --force to overwrite)
   doctor       Check that the install is complete and healthy
   config       Print the resolved configuration (auto-detected + .claude/ship.config.json)
+  tickets      Persistent tickets: status, next, show, mark, trace, lint, import (see docs/TICKETS.md)
+  scan         Look at the repository and suggest configuration (sensitive paths, very large files)
   verify       Check the actual changes against the workflow rules, for any tool (--role R, --base REF, --json)
   board        Start the live status board at http://localhost:4173 (--port N, --demo)
   uninstall    Remove what agent-ship installed (keeps your config and work/ files)
@@ -76,9 +78,9 @@ ${r.tools.map((t) => `       ${how[t]}`).join('\n')}
   const script = existsSync(installed) ? installed : path.join(PKG_ROOT, 'runtime', 'board.mjs');
   const rest = args.filter((a) => a !== '--dir' && a !== value('--dir'));
   spawn(process.execPath, [script, ...rest], { stdio: 'inherit', env: { ...process.env, CLAUDE_PROJECT_DIR: root } });
-} else if (cmd === 'verify') {
-  const installed = path.join(root, '.claude', 'ship', 'verify.mjs');
-  const script = existsSync(installed) ? installed : path.join(PKG_ROOT, 'runtime', 'verify.mjs');
+} else if (cmd === 'verify' || cmd === 'tickets' || cmd === 'scan') {
+  const installed = path.join(root, '.claude', 'ship', `${cmd}.mjs`);
+  const script = existsSync(installed) ? installed : path.join(PKG_ROOT, 'runtime', `${cmd}.mjs`);
   const rest = args.filter((a, i) => a !== '--dir' && args[i - 1] !== '--dir');
   const r = spawnSync(process.execPath, [script, ...rest], { stdio: 'inherit', env: { ...process.env, CLAUDE_PROJECT_DIR: root } });
   process.exit(r.status ?? 2);

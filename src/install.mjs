@@ -34,6 +34,7 @@ export function templateVars(root, cfg, mode) {
     INSTRUCTIONS: `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '`README.md`'} (whichever exist)`,
     TRIAGE_NOTES: cfg.triage.notes.length ? `\n## Project-specific rules\n${cfg.triage.notes.map((n) => `- ${n}`).join('\n')}\n` : '',
     REVIEW_NOTES: cfg.review.notes.map((n) => `\n   - ${n}`).join(''),
+    TICKETS_DIR: (cfg.tickets && cfg.tickets.dir) || 'docs/ship',
     CHANGELOG: cfg.changelog ? ` If the plan's "Docs to update" lists the changelog, add a dated row to \`${cfg.changelog}\` (read only its first 20 lines and insert the row at the top; never read the whole file). Do not add a row the plan did not ask for.` : '',
     CHANGELOG_PLAN: cfg.changelog ? `\n   The project keeps a changelog (\`${cfg.changelog}\`): list it under "Docs to update" for any change beyond a comment, rename or formatting tweak, and leave it out otherwise.` : '',
   };
@@ -222,9 +223,10 @@ export function init(root, opts = {}) {
   // .gitignore: keep handoff files out of git
   const gi = path.join(root, '.gitignore');
   const giText = existsSync(gi) ? readText(gi) : '';
-  if (!/^\/?work\/?\s*$/m.test(giText)) {
-    writeFile(gi, `${giText.replace(/\s*$/, '')}${giText ? '\n\n' : ''}# agent-ship handoff files\nwork/\n`);
-    report.notes.push('added `work/` to .gitignore');
+  const wantIgnore = [['work/', /^\/?work\/?\s*$/m], ['.claude/ship.config.local.json', /ship\.config\.local\.json/]].filter(([, re]) => !re.test(giText));
+  if (wantIgnore.length) {
+    writeFile(gi, `${giText.replace(/\s*$/, '')}${giText ? '\n\n' : ''}# agent-ship: handoff files and personal config\n${wantIgnore.map(([l]) => l).join('\n')}\n`);
+    report.notes.push(`added ${wantIgnore.map(([l]) => `\`${l}\``).join(' and ')} to .gitignore`);
   }
 
   if (opts.agentsMd !== false) {

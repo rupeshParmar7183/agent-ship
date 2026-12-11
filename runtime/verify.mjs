@@ -3,7 +3,7 @@
 // Claude Code enforces these rules with hooks while an agent works. Other AI tools have no such hooks, so run this
 // after each role (the portable /ship procedure does), as a git hook, or in CI for pull requests from any tool.
 //
-//   node .claude/ship/verify.mjs [--role tech-lead|developer|senior-dev|tester] [--base REF]
+//   node .claude/ship/verify.mjs [--role planner|tech-lead|developer|senior-dev|tester] [--base REF]
 //                                [--fail-on-risk HIGH|MEDIUM] [--allow-workflow-changes] [--json]
 //
 // Without --base it looks at uncommitted changes (what a role just did). With --base REF it also includes everything
@@ -17,7 +17,7 @@ import { loadConfig, compile, sensitiveRules, projectRoot } from './lib/config.m
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const value = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
-const ROLES = ['tech-lead', 'developer', 'senior-dev', 'tester'];
+const ROLES = ['planner', 'tech-lead', 'developer', 'senior-dev', 'tester'];
 const role = value('--role');
 const base = value('--base');
 const failOn = value('--fail-on-risk');
@@ -55,11 +55,11 @@ const warnings = [];
 const add = (list, file, msg) => list.push({ file, msg });
 const isTest = (f) => compile(cfg.tests.patterns).some((r) => r.re.test(f));
 const WORKFLOW = [
-  /^\.claude\/(ship\/|agents\/ship-|commands\/ship\.md$|skills\/ship-|settings\.json$)/,
-  /^\.github\/(prompts\/ship\.prompt\.md$|agents\/ship-|workflows\/agent-ship-verify\.yml$)/,
-  /^\.cursor\/(rules\/agent-ship\.mdc$|commands\/ship\.md$)/,
-  /^\.gemini\/commands\/ship\.toml$/,
-  /^\.agents\/skills\/ship\//,
+  /^\.claude\/(ship\/|agents\/ship-|commands\/ship[\w-]*\.md$|skills\/ship-|settings\.json$)/,
+  /^\.github\/(prompts\/ship[\w-]*\.prompt\.md$|agents\/ship-|workflows\/agent-ship-verify\.yml$)/,
+  /^\.cursor\/(rules\/agent-ship\.mdc$|commands\/ship[\w-]*\.md$)/,
+  /^\.gemini\/commands\/ship[\w-]*\.toml$/,
+  /^\.agents\/skills\/ship[\w-]*\//,
 ];
 const MANIFESTS = /(^|\/)(package\.json|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|requirements[\w.-]*\.txt)$/;
 
@@ -77,7 +77,11 @@ for (const f of files.filter((x) => cfg.protectedFiles.includes(x))) {
 if (role === 'tester') {
   for (const f of files) if (!isTest(f)) add(violations, f, 'the tester may change only test files (report failures; never fix source code)');
 }
-if (role === 'tech-lead' || role === 'senior-dev') {
+if (role) {
+  const td = String(cfg.tickets?.dir || 'docs/ship').replace(/^\.?\//, '').replace(/\/$/, '');
+  for (const f of files) if (f === td || f.startsWith(`${td}/`)) add(violations, f, 'ticket files change only through tickets.mjs, run by the coordinator');
+}
+if (role === 'tech-lead' || role === 'senior-dev' || role === 'planner') {
   for (const f of files) add(violations, f, `the ${role} changes no tracked files (it writes only its work/ file)`);
 }
 

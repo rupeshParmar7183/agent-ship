@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+Plan, track and learn (ideas adapted from BMad Method; see docs/TICKETS.md).
+
+- **Persistent tickets** in the repository (`docs/ship/<initiative>/`): statuses, dependencies, `next`, `status`, `mark`, `show`, `trace`, `lint`, `add`, `import` (`agent-ship tickets ...`). A build stops at `built`; only a human marks `done`. A baseline commit is recorded when work starts.
+- **`/ship-plan`**: a planner slices a big request into numbered requirements (EARS style) and small ordered tickets. The slice is validated by a script (coverage, dependencies, cycles, criteria) and linted before anything is stored, and stored only after you approve.
+- **`/ship T-003` and `/ship --next`**: build a stored ticket; its acceptance criteria are the spec, and the review diffs from its baseline.
+- **`Lane: SPLIT`**: a request with several independent goals, or too big for one ticket (`risk.maxFiles`), stops with a suggestion to run `/ship-plan`.
+- **`/ship-retro`**: reads tickets, logs and diffs, writes a retrospective and proposes config rules you approve one by one.
+- **`agent-ship scan`**: suggests configuration from the repository (sensitive paths already covered, very large files worth a triage rule).
+- `risk-check` rates each ticket separately (`tickets` list with `risk` and `senior_model`), so only a sensitive ticket is reviewed by the strong model.
+- The spec lint treats ALL-CAPS names (an enum value such as `EASY`) and `code spans` as names, not vague words (found in a live planning run).
+- Reviewer lenses for edge cases and verification gaps; personal config overrides (`.claude/ship.config.local.json`); the planning commands, planner role and ticket tools for every supported AI tool.
+- Not included: BMad's persona cast, document templates, optional modules and unattended multi-ticket loop.
+
 ## 0.3.0
 
 Works with other AI tools (see docs/TOOLS.md).

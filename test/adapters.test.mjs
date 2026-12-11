@@ -26,11 +26,11 @@ function frontmatter(text) {
 }
 
 const EXPECTED = {
-  copilot: ['.github/prompts/ship.prompt.md', '.github/agents/ship-tech-lead.agent.md', '.github/agents/ship-developer.agent.md', '.github/agents/ship-senior-dev.agent.md', '.github/agents/ship-tester.agent.md', '.github/copilot-instructions.md'],
-  cursor: ['.cursor/rules/agent-ship.mdc', '.cursor/commands/ship.md'],
-  gemini: ['.gemini/commands/ship.toml', 'GEMINI.md'],
-  codex: ['.agents/skills/ship/SKILL.md'],
-  generic: ['.claude/ship/portable/ship.md', '.claude/ship/portable/roles/tester.md'],
+  copilot: ['.github/prompts/ship.prompt.md', '.github/prompts/ship-plan.prompt.md', '.github/prompts/ship-retro.prompt.md', '.github/agents/ship-planner.agent.md', '.github/agents/ship-tech-lead.agent.md', '.github/agents/ship-developer.agent.md', '.github/agents/ship-senior-dev.agent.md', '.github/agents/ship-tester.agent.md', '.github/copilot-instructions.md'],
+  cursor: ['.cursor/rules/agent-ship.mdc', '.cursor/commands/ship.md', '.cursor/commands/ship-plan.md', '.cursor/commands/ship-retro.md'],
+  gemini: ['.gemini/commands/ship.toml', '.gemini/commands/ship-plan.toml', '.gemini/commands/ship-retro.toml', 'GEMINI.md'],
+  codex: ['.agents/skills/ship/SKILL.md', '.agents/skills/ship-plan/SKILL.md', '.agents/skills/ship-retro/SKILL.md'],
+  generic: ['.claude/ship/portable/ship.md', '.claude/ship/portable/ship-plan.md', '.claude/ship/portable/ship-retro.md', '.claude/ship/portable/roles/tester.md', '.claude/ship/portable/roles/planner.md'],
 };
 
 test('every tool gets its entry points, with the shared runtime and portable roles', () => {
@@ -54,15 +54,17 @@ test('generated files are well formed: valid frontmatter, no leftover placeholde
     if (!rel.endsWith('.yml')) assert.doesNotMatch(text.replace(/\{\{args\}\}/g, ''), /\{\{[A-Z_]+\}\}/, `${rel} has an unrendered placeholder`);
     if (/\.(md|mdc)$/.test(rel) && text.startsWith('---\n')) frontmatter(text);
   }
-  const toml = read(root, '.gemini/commands/ship.toml');
-  assert.match(toml, /^description = ".*"\nprompt = '''\n/);
-  assert.ok(toml.trimEnd().endsWith("'''"));
-  assert.equal(toml.split("'''").length - 1, 2, "exactly one literal multi-line string, so the body must not contain '''");
-  assert.equal(toml.split('{{args}}').length - 1, 1, 'the task is injected exactly once');
-  assert.ok(!read(root, '.cursor/commands/ship.md').startsWith('---'), 'Cursor commands are plain Markdown without frontmatter');
+  for (const name of ['ship', 'ship-plan', 'ship-retro']) {
+    const toml = read(root, `.gemini/commands/${name}.toml`);
+    assert.match(toml, /^description = ".*"\nprompt = '''\n/, name);
+    assert.ok(toml.trimEnd().endsWith("'''"), name);
+    assert.equal(toml.split("'''").length - 1, 2, `${name}: exactly one literal multi-line string, so the body must not contain '''`);
+    assert.equal(toml.split('{{args}}').length - 1, 1, `${name}: the task is injected exactly once`);
+    assert.ok(!read(root, `.cursor/commands/${name}.md`).startsWith('---'), 'Cursor commands are plain Markdown without frontmatter');
+    assert.equal(frontmatter(read(root, `.agents/skills/${name}/SKILL.md`)).name, name);
+  }
   assert.equal(frontmatter(read(root, '.cursor/rules/agent-ship.mdc')).alwaysApply, 'true');
-  assert.equal(frontmatter(read(root, '.agents/skills/ship/SKILL.md')).name, 'ship');
-  for (const role of ['tech-lead', 'developer', 'senior-dev', 'tester']) {
+  for (const role of ['planner', 'tech-lead', 'developer', 'senior-dev', 'tester']) {
     const fm = frontmatter(read(root, `.github/agents/ship-${role}.agent.md`));
     assert.equal(fm.name, `ship-${role}`);
     assert.ok(fm.description.length > 10);
@@ -153,4 +155,49 @@ test('--ci github adds a pull-request check and --ci none removes it', () => {
   assert.ok(has(root, '.github/workflows/agent-ship-verify.yml'));
   runCli(['update', '--ci', 'none'], root);
   assert.ok(!has(root, '.github/workflows/agent-ship-verify.yml'));
+});
+
+test('planning, retrospective and tickets are part of every tool\'s workflow', () => {
+  const root = monorepo();
+  runCli(['init', '--tools', 'all'], root);
+  const plan = read(root, '.claude/ship/portable/ship-plan.md');
+  for (const w of ['tickets.mjs import work/initiative-plan.md --dry-run', 'verify.mjs --role planner', 'Do not write anything to the ticket store until I approve', 'docs/ship']) assert.ok(plan.includes(w), w);
+  const retro = read(root, '.claude/ship/portable/ship-retro.md');
+  for (const w of ['retrospective.md', 'earliest baseline', 'Apply nothing I did not approve']) assert.ok(retro.includes(w), w);
+  const planner = read(root, '.claude/ship/portable/roles/planner.md');
+  assert.match(planner, /verify --role planner/);
+  assert.doesNotMatch(planner, /a hook enforces/);
+  assert.doesNotMatch(planner, /`\/ship-plan` command/);
+  assert.match(planner, /Requirements:\n- REQ-01/);
+  // Claude Code gets the same three commands, plus the planner subagent
+  for (const f of ['.claude/agents/ship-planner.md', '.claude/commands/ship-plan.md', '.claude/commands/ship-retro.md']) assert.ok(has(root, f), f);
+  assert.match(read(root, '.claude/commands/ship-plan.md'), /docs\/ship\//, 'the tickets directory is rendered');
+});
+
+test('portable /ship and the Claude command agree on the new rules (drift guard)', () => {
+  const claude = readFileSync(path.join(PKG, 'templates/commands/ship.md'), 'utf8');
+  const portable = readFileSync(path.join(PKG, 'templates/portable/ship.md'), 'utf8');
+  for (const token of ['Lane: SPLIT', 'suggest_split', '/ship-plan', 'tickets.mjs mark <ticket> in-progress', 'baseline', 'tickets.mjs mark <ticket> built', 'Never mark a ticket `done`', 'tickets.mjs mark <ticket> blocked']) {
+    if (token === 'Lane: SPLIT') continue; // lives in the triage skill and the tech-lead roles
+    assert.ok(claude.includes(token) || claude.includes(token.replace('/ship-plan', 'ship-plan')), `Claude /ship lost "${token}"`);
+    assert.ok(portable.includes(token) || portable.includes(token.replace('/ship-plan', 'ship-plan')), `portable /ship lost "${token}"`);
+  }
+  for (const f of ['templates/skills/ship-triage/SKILL.md', 'templates/agents/ship-tech-lead.md', 'templates/portable/roles/tech-lead.md']) assert.ok(readFileSync(path.join(PKG, f), 'utf8').includes('SPLIT'), `${f} lost SPLIT`);
+  for (const f of ['templates/agents/ship-senior-dev.md', 'templates/portable/roles/senior-dev.md']) assert.ok(readFileSync(path.join(PKG, f), 'utf8').includes('Verification gap'), `${f} lost the review lens`);
+});
+
+test('uninstall removes the planning commands and agents too', () => {
+  const root = monorepo();
+  runCli(['init', '--tools', 'claude,copilot,cursor,gemini,codex'], root);
+  runCli(['uninstall'], root);
+  for (const d of ['.claude/ship', '.claude/agents', '.claude/commands', '.github', '.cursor', '.gemini', '.agents']) assert.ok(!has(root, d), `${d} should be gone`);
+});
+
+test('the tickets command works through the CLI, installed or not', () => {
+  const root = monorepo();
+  runCli(['init'], root);
+  const r = runCli(['tickets', 'next'], root);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /no initiatives yet/);
+  assert.equal(runCli(['scan', '--json'], root).code, 2, 'scan needs a git repository');
 });

@@ -97,6 +97,22 @@ See [docs/CONFIG.md](docs/CONFIG.md) for every option and [docs/HOW-IT-WORKS.md]
 
 Put recipes in `.claude/skills/<name>/SKILL.md` ("how we add an API endpoint", "how we write migrations"). The tech lead lists the ones that apply in the plan, and the developer loads them on demand. This keeps the always-on instructions short.
 
+## Plan big work, track it, and learn from it
+
+For anything bigger than one task, slice it once into small tickets that live in your repository:
+
+```text
+/ship-plan <big request>        planner slices it into numbered requirements and ordered tickets; you approve
+/ship --next                    build the next ready ticket (or /ship T-003)
+agent-ship tickets next         what is in progress, what waits for you, what is ready
+agent-ship tickets mark T-003 done     you review, then mark it done (a build stops at "built")
+/ship-retro <initiative>        review the evidence and turn lessons into config rules
+```
+
+A request that mixes independent goals gets `Lane: SPLIT`, and `/ship` stops with a suggestion to plan it first. Every requirement is traced to a ticket, wording is linted, and tickets record a baseline commit so reviews diff from the right place. See [docs/TICKETS.md](docs/TICKETS.md). The ideas are adapted from [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) (MIT); this is a much smaller, tool-independent version.
+
+`agent-ship scan` looks at your repository and suggests configuration (which paths are already sensitive, which very large files deserve a triage rule). Personal overrides go in `.claude/ship.config.local.json` (gitignored).
+
 ## Other AI tools (Copilot, Cursor, Gemini CLI, Codex, any chat)
 
 The workflow has a tool-independent core, and `--tools` adds native entry points for each tool:
@@ -115,6 +131,8 @@ Outside Claude Code there are no subagents or live hooks, so one agent plays eac
 | `agent-ship init` / `update` | install or refresh managed files; files you edited are left alone (`--force` overwrites) |
 | `agent-ship doctor` | verify the install |
 | `agent-ship config` | print the resolved configuration |
+| `agent-ship tickets <cmd>` | persistent tickets: `next`, `status`, `show`, `mark`, `trace`, `lint`, `add`, `import` |
+| `agent-ship scan` | suggest configuration from the repository |
 | `agent-ship verify` | check the actual git changes against the rules, for any tool (`--role`, `--base`, `--fail-on-risk`) |
 | `agent-ship board` | live status board (`--port N`, `--demo`) |
 | `agent-ship uninstall` | remove what was installed; keeps your config and `work/` |

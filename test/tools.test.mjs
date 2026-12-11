@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { RUNTIME, gitInit, makeProject, runNode, runHook } from './helpers.mjs';
 
@@ -144,4 +145,69 @@ test('verify-developer: no typecheck configured, or dependencies not installed, 
   gitInit(nodeps, true);
   writeFileSync(path.join(nodeps, 'a.ts'), 'x');
   assert.equal(runHook(VERIFY, { agent_id: uid('nodeps') }, nodeps).stdout, '');
+});
+
+test('risk-check: SPLIT stops the run, and an oversized ticket suggests splitting', () => {
+  const split = risk('Lane: SPLIT\nReason: two independent goals: a comment and an auth change\n');
+  assert.equal(split.plan_lane, 'SPLIT');
+  assert.equal(split.suggest_split, true);
+  const files = Array.from({ length: 11 }, (_, i) => `src/f${i}.ts`).join(', ');
+  const big = risk(`Lane: FULL\n  T1: x\n    Files: ${files}\n`);
+  assert.equal(big.suggest_split, true);
+  assert.ok(big.reasons.some((r) => /consider \/ship-plan/.test(r)));
+  assert.equal(risk('Lane: SMALL\n  T1: x\n    Files: src/a.ts\n').suggest_split, false);
+});
+
+test('scan: languages, frameworks, sensitive coverage, very large files, suggested config', () => {
+  const big = Array.from({ length: 700 }, (_, i) => `export const v${i} = ${i};`).join('\n');
+  const root = makeProject({
+    'package.json': { name: 's', dependencies: { next: '1', 'drizzle-orm': '1' }, scripts: { test: 'jest' } },
+    'src/auth/session.ts': 'x\n',
+    'src/db/migrations/001.sql': 'x\n',
+    'src/huge.ts': big,
+    'CHANGELOG.md': 'c\n',
+    'AGENTS.md': 'a\n',
+  });
+  gitInit(root, true);
+  const r = JSON.parse(runNode(path.join(RUNTIME, 'scan.mjs'), ['--json'], root).stdout);
+  assert.ok(r.languages.TypeScript >= 2);
+  assert.deepEqual(r.frameworks, ['next', 'drizzle-orm']);
+  assert.ok(r.sensitiveAlreadyCovered['auth/session'] && r.sensitiveAlreadyCovered['database schema or migrations']);
+  assert.equal(r.largeFiles[0].file, 'src/huge.ts');
+  assert.equal(r.suggestedConfig.changelog, 'CHANGELOG.md');
+  assert.match(r.suggestedConfig.triage.notes[0], /src\/huge\.ts.*FULL/);
+  assert.equal(runNode(path.join(RUNTIME, 'scan.mjs'), [], makeProject({ 'package.json': {} })).code, 2, 'not a git repository');
+});
+
+test('local config overrides the shared one: objects merge key by key, lists are replaced', async () => {
+  const { loadConfig } = await import(pathToFileURL(path.join(RUNTIME, 'lib', 'config.mjs')).href);
+  const root = makeProject({
+    'package.json': { name: 'c' },
+    '.claude/ship.config.json': { changelog: 'CHANGELOG.md', risk: { maxSmallFiles: 3 }, triage: { notes: ['shared'] }, checks: { test: 'make test' } },
+    '.claude/ship.config.local.json': { risk: { maxSmallFiles: 5 }, triage: { notes: ['mine'] }, checks: { lint: 'make lint' } },
+  });
+  const cfg = loadConfig(root);
+  assert.equal(cfg.changelog, 'CHANGELOG.md');
+  assert.equal(cfg.risk.maxSmallFiles, 5);
+  assert.ok(cfg.risk.sensitive.length > 0, 'defaults survive');
+  assert.deepEqual(cfg.triage.notes, ['mine']);
+  assert.equal(cfg.checks.test, 'make test');
+  assert.equal(cfg.checks.lint, 'make lint');
+});
+
+test('risk-check rates each ticket on its own, so only the sensitive one needs the strong reviewer', () => {
+  const r = risk(`Lane: FULL
+Tickets:
+  T1: comment on a label
+    Files: apps/web/src/lib/difficulty.ts
+  T2: comment on the auth service
+    Files: apps/api/src/auth/auth.service.ts
+  T3: add a test
+    Files: apps/web/src/lib/utils.test.ts, docs/notes.md
+`);
+  assert.equal(r.risk, 'HIGH', 'the run as a whole is HIGH');
+  assert.deepEqual(r.tickets.map((t) => [t.id, t.risk, t.senior_model]), [['T1', 'LOW', 'sonnet'], ['T2', 'HIGH', 'opus'], ['T3', 'LOW', 'sonnet']]);
+  assert.deepEqual(r.tickets[1].reasons, ['auth/session']);
+  assert.deepEqual(r.tickets[2].files, ['apps/web/src/lib/utils.test.ts', 'docs/notes.md']);
+  assert.deepEqual(risk('Lane: SMALL\n  T1: x\n    Files: src/a.ts\n').tickets.map((t) => t.senior_model), ['sonnet']);
 });

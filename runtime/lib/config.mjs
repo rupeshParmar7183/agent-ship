@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const CONFIG_FILE = '.claude/ship.config.json';
+// Personal overrides (gitignored). Same shape as the shared file; objects are merged key by key, lists are replaced.
+export const LOCAL_CONFIG_FILE = '.claude/ship.config.local.json';
 
 // Regexes are written as strings so they can live in JSON. They are matched case-insensitively against
 // forward-slash relative paths (risk, tests) or against command text (guards).
@@ -35,7 +37,7 @@ export const DEFAULTS = {
   changelog: null, // e.g. "docs/CHANGELOG.md" -> developer adds a dated row there
   workspaces: [], // [{ name, path, pkg }]
   checks: {}, // name -> command string | { "_": rootCmd, "<workspace>": cmd } | false
-  risk: { maxSmallFiles: 3, sensitive: SENSITIVE, extraSensitive: [] },
+  risk: { maxSmallFiles: 3, maxFiles: 10, sensitive: SENSITIVE, extraSensitive: [] }, // maxFiles: more than this in one ticket suggests splitting it
   guards: { blockedForAll: BLOCKED_ALL, blockedForSubagents: BLOCKED_SUBAGENTS, extraBlockedForAll: [], extraBlockedForSubagents: [] },
   tests: {
     patterns: [
@@ -51,6 +53,7 @@ export const DEFAULTS = {
   // Which AI tools get entry points (claude, copilot, cursor, gemini, codex, generic) and optional CI ("github").
   tools: ['claude'],
   ci: null,
+  tickets: { dir: 'docs/ship' }, // where initiatives and tickets live (see tickets.mjs)
   // Project-specific wording rendered into the triage skill and the reviewer prompt (needs `agent-ship update`).
   triage: { notes: [] },
   review: { notes: [] },
@@ -162,13 +165,19 @@ export function detect(root) {
 
 export function loadConfig(root) {
   const detected = detect(root);
-  const file = readJson(path.join(root, CONFIG_FILE)) || {};
+  const shared = readJson(path.join(root, CONFIG_FILE)) || {};
+  const local = readJson(path.join(root, LOCAL_CONFIG_FILE)) || {};
+  const file = { ...shared, ...local };
+  for (const k of Object.keys(local)) {
+    if (local[k] && typeof local[k] === 'object' && !Array.isArray(local[k]) && shared[k] && typeof shared[k] === 'object' && !Array.isArray(shared[k])) file[k] = { ...shared[k], ...local[k] };
+  }
   const cfg = { ...DEFAULTS, ...detected, ...file };
   cfg.risk = { ...DEFAULTS.risk, ...(file.risk || {}) };
   cfg.guards = { ...DEFAULTS.guards, ...(file.guards || {}) };
   cfg.tests = { ...DEFAULTS.tests, ...(file.tests || {}) };
   cfg.triage = { ...DEFAULTS.triage, ...(file.triage || {}) };
   cfg.review = { ...DEFAULTS.review, ...(file.review || {}) };
+  cfg.tickets = { ...DEFAULTS.tickets, ...(file.tickets || {}) };
   cfg.checks = { ...detected.checks, ...(file.checks || {}) };
   cfg.workspaces = file.workspaces || detected.workspaces;
   return cfg;
